@@ -1,5 +1,5 @@
-import { isConfirmedInactiveRow } from './material-activity.js?v=20261122100404';
-import { materialAddedDate, materialCountApplicable } from './material-time.js?v=20261122100404';
+import { isConfirmedInactiveRow } from './material-activity.js?v=20261203141831';
+import { materialAddedDate, materialCountApplicable } from './material-time.js?v=20261203141831';
 
 
 let rows = [];
@@ -249,12 +249,28 @@ function filteredRows({ ignoreProducer = false, ignoreSearch = false } = {}) {
 
 function sumNumeric(group, field) {
   const values = group.map(row => row[field]).filter(isNumber);
-  return values.length ? values.reduce((sum, value) => sum + value, 0) : undefined;
+  return values.length ? sumMetricValues(values) : undefined;
+}
+
+// The public snapshot combines same-day material rows before delivery. Sum on
+// a fixed precision grid so regrouping cannot move a displayed percentage by
+// one basis point at a floating-point rounding boundary.
+function sumMetricValues(values) {
+  const scale = 1_000_000;
+  let total = 0;
+  for (const value of values) {
+    const scaled = Math.round(value * scale);
+    if (!Number.isSafeInteger(scaled) || !Number.isSafeInteger(total + scaled)) {
+      return values.reduce((sum, item) => sum + item, 0);
+    }
+    total += scaled;
+  }
+  return total / scale;
 }
 
 function sumThreeSecondPlayCount(group) {
   const values = group.map(derivedThreeSecondPlayCount).filter(isNumber);
-  return values.length ? values.reduce((sum, value) => sum + value, 0) : undefined;
+  return values.length ? sumMetricValues(values) : undefined;
 }
 
 const summaryMembers = new Set(["自产视频", "AI视频", "逐光", "美创", "影舞"]);
